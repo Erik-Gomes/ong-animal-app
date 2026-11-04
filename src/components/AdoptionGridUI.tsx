@@ -23,6 +23,7 @@ export interface Animal {
   fotos: string[];
   perfil_comportamental_pet?: PerfilComportamental | PerfilComportamental[];
   matchScore?: number;
+  castrado?: boolean;
 }
 
 interface AdoptionGridUIProps {
