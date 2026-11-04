@@ -83,13 +83,13 @@ export function AdoptionDiscovery() {
             setHasProfile(true);
 
             const vetorAdotante = [
-              respostasData.porte_escolhido || 0,
-              respostasData.faixa_etaria || 0,
-              respostasData.disposicao_passeios || 0,
-              respostasData.sociabilidade_crianca || 0,
-              respostasData.sociabilidade_animais || 0,
-              respostasData.tamanho_residencia || 0,
-              respostasData.tempo_sozinho || 0
+              respostasData.porte_escolhido,
+              respostasData.faixa_etaria,
+              respostasData.disposicao_passeios,
+              respostasData.sociabilidade_crianca,
+              respostasData.sociabilidade_animais,
+              respostasData.tamanho_residencia,
+              respostasData.tempo_sozinho
             ];
 
             animaisProcessados = animaisProcessados.map((animal) => {
@@ -99,13 +99,13 @@ export function AdoptionDiscovery() {
               if (!perfil) return animal;
 
               const vetorAnimal = [
-                perfil.porte || 0,
-                perfil.idade_perfil || 0,
-                perfil.nivel_energia || 0,
-                perfil.sociabilidade_crianca || 0,
-                perfil.sociabilidade_animais || 0,
-                perfil.necessidade_espaco || 0,
-                perfil.independencia || 0
+                perfil.porte,
+                perfil.idade_perfil,
+                perfil.nivel_energia,
+                perfil.sociabilidade_crianca,
+                perfil.sociabilidade_animais,
+                perfil.necessidade_espaco,
+                perfil.independencia
               ];
 
               const similaridade = calcularSimilaridadeCosseno(vetorAdotante, vetorAnimal);
