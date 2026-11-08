@@ -24,6 +24,7 @@ export default function Header() {
   const [isLogado, setIsLogado] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [primeiroNome, setPrimeiroNome] = useState('');
+  const [mostrarBalao, setMostrarBalao] = useState(false);
 
   const router = useRouter();
   const supabase = createClient();
@@ -39,7 +40,6 @@ export default function Header() {
         const nomeCompleto = session.user.user_metadata?.nome || 'Usuário';
         setPrimeiroNome(nomeCompleto.split(' ')[0]);
 
-        // Consulta a tabela perfis para descobrir se é Admin
         const { data: perfil } = await supabase
           .from('perfis')
           .select('is_admin')
@@ -79,6 +79,29 @@ export default function Header() {
     return () => subscription.unsubscribe();
   }, [supabase.auth]);
 
+  // --- Efeito para o Balão Informativo ---
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const jaViuTutorial = localStorage.getItem('tutorial_patinha_visto');
+      if (!jaViuTutorial && !isLogado) {
+        setMostrarBalao(true);
+      }
+    }, 1500);
+
+    return () => clearTimeout(timer);
+  }, [isLogado]);
+
+  const fecharBalao = (e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setMostrarBalao(false);
+    localStorage.setItem('tutorial_patinha_visto', 'true');
+  };
+
+  const handleOpenMenu = () => {
+    fecharBalao();
+    setIsOpen(true);
+  };
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
     setIsOpen(false);
@@ -88,15 +111,60 @@ export default function Header() {
   return (
     <>
       <header className="flex justify-end py-6 px-8 relative z-30">
-        <button
-          onClick={() => setIsOpen(true)}
-          className="text-(--color-secondary) hover:text-(--color-primary) hover:scale-110 transition-all duration-200"
-          aria-label="Abrir menu"
-        >
-          <PawIcon size={42} />
-        </button>
+        <div className="relative flex flex-col items-end">
+          
+          {/* BOTÃO DA PATINHA */}
+          <button
+            onClick={handleOpenMenu}
+            className="text-(--color-secondary) hover:text-(--color-primary) hover:scale-110 transition-all duration-200 relative z-10"
+            aria-label="Abrir menu"
+          >
+            <PawIcon size={42} />
+          </button>
+
+          {/* BALÃO INFORMATIVO */}
+          {mostrarBalao && (
+            <div className="absolute top-[52px] right-0 w-72 bg-gray-100 rounded-xl shadow-[0_4px_24px_rgba(0,0,0,0.12)] border border-gray-300 z-50 flex flex-col origin-top-right animate-in fade-in zoom-in duration-300 ease-out">
+              
+              {/* Seta (Apontando para a patinha) */}
+              <div className="absolute -top-2 right-4 w-4 h-4 bg-gray-100 border-t border-l border-gray-300 rotate-45"></div>
+              
+              {/* Cabeçalho do Card */}
+              <div className="flex justify-between items-center px-4 py-3 border-b border-gray-100 relative z-10">
+                <h4 className="font-bold text-gray-800 text-sm">Bem-vindo à UPAR!</h4>
+                <button 
+                  onClick={fecharBalao} 
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                  aria-label="Fechar"
+                >
+                  <X size={16} strokeWidth={2.5} />
+                </button>
+              </div>
+              
+              {/* Corpo e Botões */}
+              <div className="p-4 relative z-10">
+                <p className="text-sm text-black leading-relaxed mb-5">
+                  Acesse o menu para criar sua conta. Depois, preencha o questionário para ativar o nosso algoritmo de match!
+                </p>
+                
+                <div className="flex justify-between items-center">
+                  <span className="text-xs text-gray-400 font-medium">1 de 1</span>
+                  <button 
+                    onClick={fecharBalao}
+                    className="bg-(--color-primary) hover:bg-(--color-primary)/80 text-white text-xs font-bold px-5 py-2 rounded-lg transition-colors shadow-sm"
+                  >
+                    Entendi
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          )}
+
+        </div>
       </header>
 
+      {/* OVERLAY DO MENU */}
       {isOpen && (
         <div
           className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40 transition-opacity"
@@ -104,6 +172,7 @@ export default function Header() {
         />
       )}
 
+      {/* MENU LATERAL */}
       <div
         className={`fixed top-0 right-0 h-full w-80 bg-(--color-background) shadow-2xl z-50 transform transition-transform duration-300 ease-in-out flex flex-col ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
@@ -129,8 +198,6 @@ export default function Header() {
                 <h3 className="font-bold text-lg text-(--color-secondary)">
                   Olá, {primeiroNome}
                 </h3>
-
-                {/* Texto muda se for Admin ou Adotante */}
                 {isAdmin ? (
                   <span className="text-sm font-bold text-(--color-primary) mt-1 block">
                     Painel de Controle ONG
@@ -168,28 +235,21 @@ export default function Header() {
 
           {/* MENUS ESPECÍFICOS */}
           {isAdmin ? (
-            // --- MENU DO ADMINISTRADOR ---
             <div className="flex flex-col gap-4">
               <h4 className="text-xs font-bold uppercase tracking-wider text-(--color-secondary)/50">
                 Gerenciamento
               </h4>
-              <Link
-                href="/cadastro-animal"
-              >
+              <Link href="/cadastro-animal">
                 <button className="flex items-center gap-3 text-(--color-secondary) hover:text-(--color-primary) font-medium transition-colors">
                   <PlusCircle size={20} /> Cadastrar Animal
                 </button>
               </Link>
-              <Link
-                href="/gerenciar-animais"
-              >
+              <Link href="/gerenciar-animais">
                 <button className="flex items-center gap-3 text-(--color-secondary) hover:text-(--color-primary) font-medium transition-colors">
                   <PlusCircle size={20} /> Gerenciar Animais
                 </button>
               </Link>
-              <Link
-                href="/gerenciar-eventos"
-              > 
+              <Link href="/gerenciar-eventos"> 
                 <button className="flex items-center gap-3 text-(--color-secondary) hover:text-(--color-primary) font-medium transition-colors">
                   <CalendarDays size={20} /> Gerenciar Eventos
                 </button>
@@ -199,7 +259,6 @@ export default function Header() {
               </button>
             </div>
           ) : (
-            // --- MENU DO ADOTANTE / VISITANTE ---
             <>
               <div className="flex flex-col gap-4">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-(--color-secondary)/50">
