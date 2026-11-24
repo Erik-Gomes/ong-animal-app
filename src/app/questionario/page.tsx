@@ -3,9 +3,15 @@
 import { useState, useEffect } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { useRouter } from 'next/navigation';
-import { ClipboardList, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import {
+  ClipboardList,
+  ArrowLeft,
+  CheckCircle2,
+  AlertCircle,
+} from 'lucide-react';
 import Link from 'next/link';
 import { SelectorBar } from '@/components/ui/SelectorBar';
+import { isPerfilAdotanteCompleto } from '@/utils/utils';
 
 export default function QuestionarioPage() {
   // 1. Estados ordenados seguindo estritamente a ordem das perguntas na tela
@@ -20,6 +26,7 @@ export default function QuestionarioPage() {
   // Estados de controle
   const [loading, setLoading] = useState(false);
   const [sucesso, setSucesso] = useState(false);
+  const [erro, setErro] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
 
   const router = useRouter();
@@ -43,7 +50,7 @@ export default function QuestionarioPage() {
         .from('respostas_questionario')
         .select('*')
         .eq('id_usuario', session.user.id)
-        .single();
+        .maybeSingle();
 
       if (data) {
         setPorte(data.porte_escolhido || 0);
@@ -62,9 +69,23 @@ export default function QuestionarioPage() {
     e.preventDefault();
     if (!userId) return;
 
-    // Validação opcional: garantir que todos os 7 campos foram respondidos
-    if (!porte || !idadePreferencia || !energia || !criancas || !espaco || !tempoSozinho || !outrosAnimais) {
-      alert("Por favor, responda a todas as 7 perguntas antes de salvar.");
+    setErro('');
+
+    const dadosRespostas = {
+      porte_escolhido: porte,
+      faixa_etaria: idadePreferencia,
+      disposicao_passeios: energia,
+      sociabilidade_crianca: criancas,
+      tamanho_residencia: espaco,
+      tempo_sozinho: tempoSozinho,
+      sociabilidade_animais: outrosAnimais,
+    };
+
+    // Validação estrita: garante todas as 7 respostas preenchidas (escala 1 a 3)
+    if (!isPerfilAdotanteCompleto(dadosRespostas)) {
+      setErro(
+        'Por favor, responda a todas as 7 perguntas antes de salvar o seu perfil.',
+      );
       return;
     }
 
@@ -73,27 +94,35 @@ export default function QuestionarioPage() {
     const { error } = await supabase.from('respostas_questionario').upsert(
       {
         id_usuario: userId,
-        porte_escolhido: porte,
-        faixa_etaria: idadePreferencia,
-        disposicao_passeios: energia,
-        sociabilidade_crianca: criancas,
-        tamanho_residencia: espaco,
-        tempo_sozinho: tempoSozinho,
-        sociabilidade_animais: outrosAnimais,
+        ...dadosRespostas,
         criado_em: new Date().toISOString(),
       },
-      { onConflict: 'id_usuario' }
+      { onConflict: 'id_usuario' },
     );
 
-    if (!error) {
-      setSucesso(true);
-      setTimeout(() => {
-        router.push('/');
-      }, 2000);
-    } else {
+    if (error) {
       console.error('Erro ao salvar:', error);
+      setErro(
+        'Não foi possível salvar suas respostas no momento. Tente novamente.',
+      );
       setLoading(false);
+      return;
     }
+
+    // Dispara o cálculo e gravação na tabela matches em background sem travar a tela
+    fetch('/api/match-retroativo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId }),
+    }).catch((err) =>
+      console.error('Erro ao calcular matches retroativos:', err),
+    );
+
+    setSucesso(true);
+    setTimeout(() => {
+      router.push('/');
+      router.refresh();
+    }, 2000);
   };
 
   if (sucesso) {
@@ -132,7 +161,8 @@ export default function QuestionarioPage() {
                 Teste de Perfil
               </h1>
               <p className="text-sm font-medium text-(--color-secondary)/60 mt-1">
-                Conte-nos sobre seu estilo de vida para encontrarmos o pet ideal.
+                Conte-nos sobre seu estilo de vida para encontrarmos o pet
+                ideal.
               </p>
             </div>
           </div>
@@ -140,22 +170,30 @@ export default function QuestionarioPage() {
           <form onSubmit={salvarQuestionario} className="flex flex-col gap-10">
             <div className="flex flex-col gap-4">
               <label className="text-lg font-bold text-(--color-secondary)">
-                1. Qual o porte de animal que você busca e que se adequa ao seu espaço?
+                1. Qual o porte de animal que você busca e que se adequa ao seu
+                espaço?
               </label>
               <SelectorBar
                 value={porte}
-                setter={setPorte}
+                setter={(v) => {
+                  setPorte(v);
+                  if (erro) setErro('');
+                }}
                 labels={['Pequeno', 'Médio', 'Grande']}
               />
             </div>
 
             <div className="flex flex-col gap-4">
               <label className="text-lg font-bold text-(--color-secondary)">
-                2. Qual a faixa etária do animal que você tem preferência em adotar?
+                2. Qual a faixa etária do animal que você tem preferência em
+                adotar?
               </label>
               <SelectorBar
                 value={idadePreferencia}
-                setter={setIdadePreferencia}
+                setter={(v) => {
+                  setIdadePreferencia(v);
+                  if (erro) setErro('');
+                }}
                 labels={['Filhote', 'Adulto', 'Idoso']}
               />
             </div>
@@ -166,41 +204,56 @@ export default function QuestionarioPage() {
               </label>
               <SelectorBar
                 value={energia}
-                setter={setEnergia}
+                setter={(v) => {
+                  setEnergia(v);
+                  if (erro) setErro('');
+                }}
                 labels={['Rotina caseira', 'Passeios regulares', 'Alta']}
               />
             </div>
 
             <div className="flex flex-col gap-4">
               <label className="text-lg font-bold text-(--color-secondary)">
-                4. Há crianças morando na residência ou que visitam com frequência?
+                4. Há crianças morando na residência ou que visitam com
+                frequência?
               </label>
               <SelectorBar
                 value={criancas}
-                setter={setCriancas}
+                setter={(v) => {
+                  setCriancas(v);
+                  if (erro) setErro('');
+                }}
                 labels={['Não', 'Às vezes', 'Sim']}
               />
             </div>
 
             <div className="flex flex-col gap-4">
               <label className="text-lg font-bold text-(--color-secondary)">
-                5. Qual é o tipo de residência e o espaço disponível para o animal?
+                5. Qual é o tipo de residência e o espaço disponível para o
+                animal?
               </label>
               <SelectorBar
                 value={espaco}
-                setter={setEspaco}
+                setter={(v) => {
+                  setEspaco(v);
+                  if (erro) setErro('');
+                }}
                 labels={['Sem quintal', 'Quintal pequeno', 'Quintal Grande']}
               />
             </div>
 
             <div className="flex flex-col gap-4">
               <label className="text-lg font-bold text-(--color-secondary)">
-                6. Em média, quantas horas por dia o animal ficará sozinho em casa?
+                6. Em média, quantas horas por dia o animal ficará sozinho em
+                casa?
               </label>
               <SelectorBar
                 value={tempoSozinho}
-                setter={setTempoSozinho}
-                labels={['Até 4 horas', 'De 4 a 8 horas', 'Mais de 8 horas ']}
+                setter={(v) => {
+                  setTempoSozinho(v);
+                  if (erro) setErro('');
+                }}
+                labels={['Até 4 horas', 'De 4 a 8 horas', 'Mais de 8 horas']}
               />
             </div>
 
@@ -210,15 +263,25 @@ export default function QuestionarioPage() {
               </label>
               <SelectorBar
                 value={outrosAnimais}
-                setter={setOutrosAnimais}
+                setter={(v) => {
+                  setOutrosAnimais(v);
+                  if (erro) setErro('');
+                }}
                 labels={['Não', 'Apenas visitam', 'Sim']}
               />
             </div>
 
+            {erro && (
+              <div className="bg-red-50 text-red-600 p-4 rounded-xl text-sm font-bold flex items-center gap-3">
+                <AlertCircle size={20} className="shrink-0" />
+                <span>{erro}</span>
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={loading}
-              className="mt-4 w-full bg-(--color-primary) text-white font-bold py-4 rounded-xl hover:bg-(--color-primary)/90 transition-all shadow-md flex justify-center items-center disabled:opacity-70 text-lg"
+              className="mt-2 w-full bg-(--color-primary) text-white font-bold py-4 rounded-xl hover:bg-(--color-primary)/90 transition-all shadow-md flex justify-center items-center disabled:opacity-70 text-lg"
             >
               {loading ? 'Salvando perfil...' : 'Descobrir meus Matches'}
             </button>
