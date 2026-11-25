@@ -6,33 +6,13 @@ import { PlusCircle, LayoutDashboard } from 'lucide-react';
 import Link from 'next/link';
 import { AdoptionGridUI, Animal } from './AdoptionGridUI';
 import { AdoptionSwipe } from './AdoptionSwipe';
+import {
+  calcularSimilaridadeCosseno,
+  isPerfilAdotanteCompleto,
+  PerfilAnimal,
+} from '@/utils/utils';
 
-// Função matemática pura (Cérebro do algoritmo)
-function calcularSimilaridadeCosseno(vetorA: number[], vetorB: number[]): number {
-  let dotProduct = 0;
-  let normA = 0;
-  let normB = 0;
-
-  for (let i = 0; i < vetorA.length; i++) {
-    if (vetorA[i] === undefined || vetorB[i] === undefined) continue;
-
-    dotProduct += vetorA[i] * vetorB[i];
-    normA += Math.pow(vetorA[i], 2);
-    normB += Math.pow(vetorB[i], 2);
-  }
-
-  if (normA === 0 || normB === 0) return 0;
-  return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
-}
-
-function embaralharArray(array: any[]) {
-  const novoArray = [...array];
-  for (let i = novoArray.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [novoArray[i], novoArray[j]] = [novoArray[j], novoArray[i]];
-  }
-  return novoArray;
-}
+const LIMIAR_MATCH = 75;
 
 export function AdoptionDiscovery() {
   const [animais, setAnimais] = useState<Animal[]>([]);
@@ -45,14 +25,16 @@ export function AdoptionDiscovery() {
 
     async function carregarDados() {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
 
         if (session?.user) {
           const { data: perfil } = await supabase
             .from('perfis')
             .select('is_admin')
             .eq('id', session.user.id)
-            .single();
+            .maybeSingle();
 
           if (perfil?.is_admin) {
             setIsAdmin(true);
@@ -60,10 +42,16 @@ export function AdoptionDiscovery() {
           }
         }
 
-        const { data: animaisData, error: animaisError } = await supabase.from('animais').select(`
+        // Busca apenas animais marcados como aptos para adoção e cálculo de match
+        const { data: animaisData, error: animaisError } = await supabase
+          .from('animais')
+          .select(
+            `
             *,
             perfil_comportamental_pet (*)
-          `);
+          `,
+          )
+          .eq('apto_adocao', true);
 
         if (animaisError) {
           console.error('Erro ao buscar animais:', animaisError);
@@ -72,68 +60,47 @@ export function AdoptionDiscovery() {
 
         let animaisProcessados = (animaisData || []) as Animal[];
 
-        if (session?.user && animaisProcessados.length > 0) {
+        if (session?.user) {
           const { data: respostasData } = await supabase
             .from('respostas_questionario')
             .select('*')
             .eq('id_usuario', session.user.id)
-            .single();
+            .maybeSingle();
 
-          if (respostasData) {
+          if (respostasData && isPerfilAdotanteCompleto(respostasData)) {
             setHasProfile(true);
 
-            const vetorAdotante = [
-              respostasData.porte_escolhido,
-              respostasData.faixa_etaria,
-              respostasData.disposicao_passeios,
-              respostasData.sociabilidade_crianca,
-              respostasData.sociabilidade_animais,
-              respostasData.tamanho_residencia,
-              respostasData.tempo_sozinho
-            ];
+            animaisProcessados = animaisProcessados
+              .map((animal) => {
+                const perfilRaw = animal.perfil_comportamental_pet;
+                const perfil = (
+                  Array.isArray(perfilRaw) ? perfilRaw[0] : perfilRaw
+                ) as PerfilAnimal | undefined;
 
-            animaisProcessados = animaisProcessados.map((animal) => {
-              const perfilRaw = animal.perfil_comportamental_pet;
-              const perfil = Array.isArray(perfilRaw) ? perfilRaw[0] : perfilRaw;
+                // Se qualquer uma das 7 dimensões estiver ausente/nula, retorna 0%
+                const score = calcularSimilaridadeCosseno(
+                  perfil,
+                  respostasData,
+                );
 
-              if (!perfil) return animal;
-
-              const vetorAnimal = [
-                perfil.porte,
-                perfil.idade_perfil,
-                perfil.nivel_energia,
-                perfil.sociabilidade_crianca,
-                perfil.sociabilidade_animais,
-                perfil.necessidade_espaco,
-                perfil.independencia
-              ];
-
-              const similaridade = calcularSimilaridadeCosseno(vetorAdotante, vetorAnimal);
-
-              return {
-                ...animal,
-                matchScore: Math.max(0, Math.round(similaridade * 100)),
-              };
-            });
-
-            // 1. Filtra os animais com match acima de 50%
-            let animaisAptos = animaisProcessados.filter(a => a.matchScore !== undefined && a.matchScore >= 50);
-
-            // 2. Se o filtro for muito rigoroso e ninguém passar, mostra todos para não deixar a tela vazia
-            if (animaisAptos.length === 0) {
-              animaisAptos = animaisProcessados;
-            }
-
-            // 3. Embaralha a lista final em vez de usar o .sort()
-            animaisProcessados = embaralharArray(animaisAptos);
+                return {
+                  ...animal,
+                  matchScore: score,
+                };
+              })
+              // Mantém apenas compatibilidade >= 75% (descarta 0% e incompatíveis)
+              .filter(
+                (a) =>
+                  a.matchScore !== undefined && a.matchScore >= LIMIAR_MATCH,
+              )
+              // Ordena do maior para o menor índice de compatibilidade
+              .sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0));
           }
         }
 
         setAnimais(animaisProcessados);
-
       } catch (error) {
-        // Se houver qualquer quebra no código, será apanhada aqui e registada
-        console.error("Erro inesperado ao carregar dados:", error);
+        console.error('Erro inesperado ao carregar dados:', error);
       } finally {
         setLoading(false);
       }
@@ -149,7 +116,7 @@ export function AdoptionDiscovery() {
   if (loading) {
     return (
       <div className="w-full text-center py-10 text-(--color-secondary)/50">
-        Calculando os melhores matches para si...
+        Calculando os melhores matches para você...
       </div>
     );
   }
@@ -204,7 +171,7 @@ export function AdoptionDiscovery() {
       <div className="w-full flex flex-col gap-6 items-center">
         <div className="mb-2 text-center">
           <h3 className="text-2xl font-bold text-(--color-secondary)">
-            Os Seus Melhores Matches
+            Seus Melhores Matches
           </h3>
           <p className="text-sm text-(--color-secondary)/60">
             Arraste para a direita para gostar ou para a esquerda para passar.
@@ -222,10 +189,10 @@ export function AdoptionDiscovery() {
     <div className="w-full flex flex-col gap-6">
       <div className="mb-2">
         <h3 className="text-2xl font-bold text-(--color-secondary)">
-          Encontre o seu novo amigo
+          Encontre seu novo amigo
         </h3>
         <p className="text-sm text-(--color-secondary)/60">
-          Responda ao questionário de adoção para ativar o nosso algoritmo de match!
+          Responda ao questionário de adoção para ativar o algoritmo de match!
         </p>
       </div>
       <AdoptionGridUI animais={animais} />

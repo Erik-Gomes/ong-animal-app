@@ -1,11 +1,25 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { useRouter } from 'next/navigation';
 import { PawPrint, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import BackBttn from '@/components/BackBttn';
+
+function traduzirErroCadastro(mensagem: string): string {
+  const msg = mensagem.toLowerCase();
+  if (msg.includes('already registered') || msg.includes('already exists')) {
+    return 'Este e-mail já está cadastrado. Tente fazer login.';
+  }
+  if (msg.includes('invalid email')) {
+    return 'Informe um endereço de e-mail válido.';
+  }
+  if (msg.includes('password') && msg.includes('6')) {
+    return 'A senha deve ter no mínimo 6 caracteres.';
+  }
+  return 'Não foi possível concluir o cadastro. Verifique os dados e tente novamente.';
+}
 
 export default function CadastroPage() {
   const [nome, setNome] = useState('');
@@ -16,52 +30,73 @@ export default function CadastroPage() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const handleCadastro = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setErro('');
+
+    const nomeLimpo = nome.trim();
+    const emailLimpo = email.trim().toLowerCase();
+
+    if (!nomeLimpo) {
+      setErro('Por favor, informe seu nome completo.');
+      return;
+    }
+
+    setLoading(true);
 
     // 1. Cria o usuário no Supabase Auth
     const { data, error } = await supabase.auth.signUp({
-      email,
+      email: emailLimpo,
       password,
       options: {
         data: {
-          nome: nome, // Salva o nome junto com o usuário
+          nome: nomeLimpo,
         },
       },
     });
 
     if (error) {
-      setErro(error.message);
+      setErro(traduzirErroCadastro(error.message));
       setLoading(false);
       return;
     }
 
-    if (data.user) {
-      // 2. Insere o usuário na nossa tabela 'perfis' como Adotante (is_admin = false)
-      const { error: perfilError } = await supabase.from('perfis').insert([
-        {
-          id: data.user.id,
-          is_admin: false,
-        },
-      ]);
-
-      if (perfilError) {
-        console.error('Erro ao criar perfil:', perfilError);
-        // Mesmo com erro no perfil, o Auth foi criado, então vamos seguir
-      }
-
-      setSucesso(true);
+    if (!data.user) {
+      setErro('Não foi possível criar a conta no momento. Tente novamente.');
       setLoading(false);
-
-      // Redireciona para o login após 2 segundos
-      setTimeout(() => {
-        router.push('/login');
-      }, 2000);
+      return;
     }
+
+    // Quando a confirmação por e-mail está ativa e o e-mail já existe, o Supabase retorna identities vazio
+    if (data.user.identities && data.user.identities.length === 0) {
+      setErro('Este e-mail já está cadastrado. Tente fazer login.');
+      setLoading(false);
+      return;
+    }
+
+    // 2. Insere ou atualiza o usuário na tabela 'perfis' como Adotante (is_admin = false)
+    const { error: perfilError } = await supabase.from('perfis').upsert(
+      {
+        id: data.user.id,
+        nome: nomeLimpo,
+        is_admin: false,
+      },
+      { onConflict: 'id' },
+    );
+
+    if (perfilError) {
+      console.error('Erro ao criar perfil:', perfilError);
+    }
+
+    setSucesso(true);
+    setLoading(false);
+
+    // Redireciona para o login após 2 segundos
+    setTimeout(() => {
+      router.push('/login');
+    }, 2000);
   };
 
   return (

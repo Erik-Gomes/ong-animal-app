@@ -46,48 +46,92 @@ export interface PerfilAdotante {
   [key: string]: unknown; // Permite outras propriedades adicionais do banco
 }
 
-export function calcularSimilaridadeCosseno(perfilAnimal: PerfilAnimal, perfilAdotante: PerfilAdotante): number {
+function parseDimensaoValida(valor: number | string | null | undefined): number | null {
+  if (valor === null || valor === undefined || valor === '') return null;
+  const num = Number(valor);
+  if (!Number.isInteger(num) || num < 1 || num > 3) return null;
+  return num;
+}
+
+export function isPerfilAnimalCompleto(perfil?: PerfilAnimal | null): boolean {
+  if (!perfil) return false;
+  const campos = [
+    perfil.porte,
+    perfil.idade_perfil,
+    perfil.nivel_energia,
+    perfil.sociabilidade_crianca,
+    perfil.sociabilidade_animais,
+    perfil.necessidade_espaco,
+    perfil.independencia,
+  ];
+  return campos.every((v) => parseDimensaoValida(v) !== null);
+}
+
+export function isPerfilAdotanteCompleto(perfil?: PerfilAdotante | null): boolean {
+  if (!perfil) return false;
+  const campos = [
+    perfil.porte_escolhido,
+    perfil.faixa_etaria,
+    perfil.disposicao_passeios,
+    perfil.sociabilidade_crianca,
+    perfil.sociabilidade_animais,
+    perfil.tamanho_residencia,
+    perfil.tempo_sozinho,
+  ];
+  return campos.every((v) => parseDimensaoValida(v) !== null);
+}
+
+export function calcularSimilaridadeCosseno(
+  perfilAnimal?: PerfilAnimal | null,
+  perfilAdotante?: PerfilAdotante | null,
+): number {
   if (!perfilAnimal || !perfilAdotante) return 0;
-  // 1. Monta o vetor do Animal 
-  const vetorA = [
-    Number(perfilAnimal.porte),
-    Number(perfilAnimal.idade_perfil),
-    Number(perfilAnimal.nivel_energia),
-    Number(perfilAnimal.sociabilidade_crianca),
-    Number(perfilAnimal.sociabilidade_animais),
-    Number(perfilAnimal.necessidade_espaco),
-    Number(perfilAnimal.independencia)
+
+  const brutoA = [
+    perfilAnimal.porte,
+    perfilAnimal.idade_perfil,
+    perfilAnimal.nivel_energia,
+    perfilAnimal.sociabilidade_crianca,
+    perfilAnimal.sociabilidade_animais,
+    perfilAnimal.necessidade_espaco,
+    perfilAnimal.independencia,
   ];
 
-  // 2. Monta o vetor do Adotante mapeando as colunas equivalentes da tabela respostas_questionario
-  const vetorB = [
-    Number(perfilAdotante.porte_escolhido),
-    Number(perfilAdotante.faixa_etaria),
-    Number(perfilAdotante.disposicao_passeios),
-    Number(perfilAdotante.sociabilidade_crianca),
-    Number(perfilAdotante.sociabilidade_animais),
-    Number(perfilAdotante.tamanho_residencia),
-    Number(perfilAdotante.tempo_sozinho)
+  const brutoB = [
+    perfilAdotante.porte_escolhido,
+    perfilAdotante.faixa_etaria,
+    perfilAdotante.disposicao_passeios,
+    perfilAdotante.sociabilidade_crianca,
+    perfilAdotante.sociabilidade_animais,
+    perfilAdotante.tamanho_residencia,
+    perfilAdotante.tempo_sozinho,
   ];
 
-  // 3. Aplica a fórmula matemática da Similaridade de Cosseno
+  // Trava de segurança: se qualquer uma das 7 respostas estiver ausente/inválida, retorna 0%
+  const vetorA = brutoA.map(parseDimensaoValida);
+  const vetorB = brutoB.map(parseDimensaoValida);
+
+  if (vetorA.some((v) => v === null) || vetorB.some((v) => v === null)) {
+    return 0;
+  }
+
   let produtoEscalar = 0;
   let normaA = 0;
   let normaB = 0;
 
   for (let i = 0; i < vetorA.length; i++) {
-    produtoEscalar += vetorA[i] * vetorB[i];
-    normaA += vetorA[i] * vetorA[i];
-    normaB += vetorB[i] * vetorB[i];
+    const a = vetorA[i] as number;
+    const b = vetorB[i] as number;
+    produtoEscalar += a * b;
+    normaA += a * a;
+    normaB += b * b;
   }
 
-  if (normaA === 0 || normaB === 0) return 0; // Evita divisão por zero
+  if (normaA === 0 || normaB === 0) return 0;
 
   const cosseno = produtoEscalar / (Math.sqrt(normaA) * Math.sqrt(normaB));
-  
-  // 4. Converte o resultado (que vai de -1 a 1) para uma escala de 0 a 100%
+  if (!Number.isFinite(cosseno)) return 0;
+
   const porcentagem = Math.round(cosseno * 100);
-  
-  // Limita o retorno entre 0 e 100 por segurança
   return Math.min(Math.max(porcentagem, 0), 100);
 }
