@@ -345,10 +345,9 @@ export function AdoptionSwipe({ animais }: AdoptionSwipeProps) {
                 A história de {animal.nome}
               </h4>
               <p className="text-(--color-secondary) leading-relaxed">
-                Com base no seu questionário de compatibilidade comportamental,
-                nosso algoritmo identificou uma forte ligação entre o seu estilo
-                de vida e o perfil de {animal.nome}. Ele(a) aguarda ansiosamente
-                por um lar seguro e amoroso.
+                {animal.historia?.trim()
+                ? animal.historia
+                :`Com base no seu questionário de compatibilidade comportamental, nosso algoritmo identificou uma forte ligação entre o seu estilo de vida e o perfil de ${animal.nome}. Ele(a) aguarda ansiosamente por um lar seguro e amoroso.`}
               </p>
             </div>
 
@@ -425,9 +424,9 @@ export function AdoptionSwipe({ animais }: AdoptionSwipeProps) {
                 A história de {animal.nome}
               </h4>
               <p className="text-(--color-secondary) leading-relaxed">
-                Com base no seu questionário de compatibilidade comportamental,
-                o algoritmo identificou uma forte ligação entre o seu estilo de
-                vida e o perfil de {animal.nome}.
+                {animal.historia?.trim()
+                ? animal.historia
+                :`Com base no seu questionário de compatibilidade comportamental, nosso algoritmo identificou uma forte ligação entre o seu estilo de vida e o perfil de ${animal.nome}. Ele(a) aguarda ansiosamente por um lar seguro e amoroso.`}
               </p>
 
               <div className="grid grid-cols-2 gap-3 mt-4">

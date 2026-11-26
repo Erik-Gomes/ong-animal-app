@@ -24,6 +24,7 @@ export interface Animal {
   perfil_comportamental_pet?: PerfilComportamental | PerfilComportamental[];
   matchScore?: number;
   castrado?: boolean;
+  historia?: string| null;
 }
 
 interface AdoptionGridUIProps {

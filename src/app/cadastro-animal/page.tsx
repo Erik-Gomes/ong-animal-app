@@ -32,6 +32,7 @@ export default function CadastroAnimalPage() {
   const [castrado, setCastrado] = useState(false);
   const [condicaoChegada, setCondicaoChegada] = useState('');
   const [detalhamentoResgate, setDetalhamentoResgate] = useState('');
+  const [historia, setHistoria] = useState('');
   const [aptoAdocao, setAptoAdocao] = useState(true);
 
   // --- Estados: Tabela 'perfil_comportamental_pet' (0 = não selecionado) ---
@@ -164,6 +165,7 @@ export default function CadastroAnimalPage() {
           castrado,
           condicao_chegada: condicaoChegada.trim() || null,
           detalhamento_resgate: detalhamentoResgate.trim() || null,
+          historia: historia.trim() || null,
           fotos: urlsFinais,
           apto_adocao: aptoAdocao,
         },
@@ -380,6 +382,27 @@ export default function CadastroAnimalPage() {
                   />
                 </div>
               </div>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="historia"
+                className="text-sm font-bold text-(--color-secondary) ml-1"
+              >
+                História do Pet (Exibida para Adotantes)
+              </label>
+              <textarea
+                id="historia"
+                value={historia}
+                onChange={(e) => setHistoria(e.target.value)}
+                rows={4}
+                maxLength={600}
+                placeholder="Conte sobre a personalidade, rotina e história do pet. Se ficar em branco, será exibido um texto padrão."
+                className="px-4 py-3 rounded-xl border border-(--color-secondary)/20 focus:border-(--color-primary) focus:ring-1 focus:ring-(--color-primary) outline-none resize-none"
+              />
+              <span className="text-right text-xs text-(--color-secondary)/50">
+                {historia.length}/600 caracteres
+              </span>
             </div>
 
             {/* --- VETOR COMPORTAMENTAL (Recomendação) --- */}

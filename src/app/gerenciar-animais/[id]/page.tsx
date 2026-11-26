@@ -26,6 +26,7 @@ export default function EditarAnimalPage() {
   const [castrado, setCastrado] = useState('Não');
   const [condicaoChegada, setCondicaoChegada] = useState('');
   const [detalhamentoResgate, setDetalhamentoResgate] = useState('');
+  const [historia, setHistoria] = useState('');
   const [aptoAdocao, setAptoAdocao] = useState(false);
 
   // Estados: Tabela 'perfil_comportamental_pet' (Mapeados para int4)
@@ -80,7 +81,7 @@ export default function EditarAnimalPage() {
       const { data: animalData, error: animalError } = await supabase
         .from('animais')
         .select(
-          'nome, especie, genero, idade, data_nascimento, micro_chip, endereco_resgate, castrado, condicao_chegada, detalhamento_resgate, fotos, apto_adocao',
+          'nome, especie, genero, idade, data_nascimento, micro_chip, endereco_resgate, castrado, condicao_chegada, detalhamento_resgate, historia, fotos, apto_adocao',
         )
         .eq('id', animalId)
         .single();
@@ -101,6 +102,7 @@ export default function EditarAnimalPage() {
       setCastrado(animalData.castrado ? 'Sim' : 'Não');
       setCondicaoChegada(animalData.condicao_chegada || '');
       setDetalhamentoResgate(animalData.detalhamento_resgate || '');
+      setHistoria(animalData.historia || '');
       setFotosExistentes(animalData.fotos || []);
       setAptoAdocao(Boolean(animalData.apto_adocao));
 
@@ -238,6 +240,7 @@ export default function EditarAnimalPage() {
         castrado: castrado === 'Sim',
         condicao_chegada: condicaoChegada.trim() || null,
         detalhamento_resgate: detalhamentoResgate.trim() || null,
+        historia: historia.trim() || null,
         fotos: urlsFinais,
         apto_adocao: aptoAdocao,
       })
@@ -446,6 +449,27 @@ export default function EditarAnimalPage() {
                   className="px-4 py-3 rounded-xl border border-(--color-secondary)/20 focus:border-(--color-primary) outline-none"
                 />
               </div>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="historia"
+                className="text-sm font-bold text-(--color-secondary) ml-1"
+              >
+                História do Pet (Exibida para Adotantes)
+              </label>
+              <textarea
+                id="historia"
+                value={historia}
+                onChange={(e) => setHistoria(e.target.value)}
+                rows={4}
+                maxLength={600}
+                placeholder="Conte sobre a personalidade, rotina e história do pet. Se ficar em branco, será exibido um texto padrão."
+                className="px-4 py-3 rounded-xl border border-(--color-secondary)/20 focus:border-(--color-primary) focus:ring-1 focus:ring-(--color-primary) outline-none resize-none"
+              />
+              <span className="text-right text-xs text-(--color-secondary)/50">
+                {historia.length}/600 caracteres
+              </span>
             </div>
 
             {/* --- VETOR COMPORTAMENTAL (Recomendação) --- */}
