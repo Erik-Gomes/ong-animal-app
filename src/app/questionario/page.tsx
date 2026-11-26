@@ -208,7 +208,7 @@ export default function QuestionarioPage() {
                   setEnergia(v);
                   if (erro) setErro('');
                 }}
-                labels={['Rotina caseira', 'Passeios regulares', 'Alta']}
+                labels={['Rotina caseira', 'Passeios regulares', 'Agitada']}
               />
             </div>
 

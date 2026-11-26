@@ -1,9 +1,9 @@
 export function calcularIdade(dataNascimento: string | null): string {
-  if (!dataNascimento) return "Idade desconhecida";
-  
+  if (!dataNascimento) return 'Idade desconhecida';
+
   const nascimento = new Date(dataNascimento);
   const hoje = new Date();
-  
+
   let anos = hoje.getFullYear() - nascimento.getFullYear();
   let meses = hoje.getMonth() - nascimento.getMonth();
 
@@ -15,11 +15,11 @@ export function calcularIdade(dataNascimento: string | null): string {
   }
 
   if (anos > 0) {
-    return anos === 1 ? "1 ano" : `${anos} anos`;
+    return anos === 1 ? '1 ano' : `${anos} anos`;
   } else if (meses > 0) {
-    return meses === 1 ? "1 mês" : `${meses} meses`;
+    return meses === 1 ? '1 mês' : `${meses} meses`;
   } else {
-    return "Menos de 1 mês";
+    return 'Menos de 1 mês';
   }
 }
 
@@ -46,7 +46,9 @@ export interface PerfilAdotante {
   [key: string]: unknown; // Permite outras propriedades adicionais do banco
 }
 
-function parseDimensaoValida(valor: number | string | null | undefined): number | null {
+function parseDimensaoValida(
+  valor: number | string | null | undefined,
+): number | null {
   if (valor === null || valor === undefined || valor === '') return null;
   const num = Number(valor);
   if (!Number.isInteger(num) || num < 1 || num > 3) return null;
@@ -67,7 +69,9 @@ export function isPerfilAnimalCompleto(perfil?: PerfilAnimal | null): boolean {
   return campos.every((v) => parseDimensaoValida(v) !== null);
 }
 
-export function isPerfilAdotanteCompleto(perfil?: PerfilAdotante | null): boolean {
+export function isPerfilAdotanteCompleto(
+  perfil?: PerfilAdotante | null,
+): boolean {
   if (!perfil) return false;
   const campos = [
     perfil.porte_escolhido,
@@ -120,18 +124,23 @@ export function calcularSimilaridadeCosseno(
   let normaB = 0;
 
   for (let i = 0; i < vetorA.length; i++) {
-    const a = vetorA[i] as number;
-    const b = vetorB[i] as number;
+    // Centraliza a escala {1, 2, 3} -> {-1, 0, 1}
+    const a = (vetorA[i] as number) - 2;
+    const b = (vetorB[i] as number) - 2;
     produtoEscalar += a * b;
     normaA += a * a;
     normaB += b * b;
   }
 
-  if (normaA === 0 || normaB === 0) return 0;
+  // Caso limite: perfil totalmente neutro [2, 2, 2, 2, 2, 2, 2] gera norma 0 após centralização
+  if (normaA === 0 && normaB === 0) return 100;
+  if (normaA === 0 || normaB === 0) return 50;
 
   const cosseno = produtoEscalar / (Math.sqrt(normaA) * Math.sqrt(normaB));
   if (!Number.isFinite(cosseno)) return 0;
 
-  const porcentagem = Math.round(cosseno * 100);
+  // Proteção contra ruído de ponto flutuante e normalização de [-1, 1] para [0%, 100%]
+  const cossenoSeguro = Math.min(Math.max(cosseno, -1), 1);
+  const porcentagem = Math.round(((cossenoSeguro + 1) / 2) * 100);
   return Math.min(Math.max(porcentagem, 0), 100);
 }
